@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import getpass
 """Garmin Connect CLI - AI-friendly tool for querying Garmin data
 
 This tool provides access to Garmin Connect fitness data via command line.
@@ -32,12 +33,30 @@ def get_client():
     email = os.getenv('GARMIN_EMAIL')
     password = os.getenv('GARMIN_PASSWORD')
     
+    # If env vars are not set, prompt interactively
+    if not email:
+        email = input("Enter Garmin Connect email (or set GARMIN_EMAIL env var): ")
+    if not password:
+        # Use getpass for secure password input (hides typing)
+        password = getpass.getpass("Enter Garmin Connect password (or set GARMIN_PASSWORD env var): ")
+
     if not email or not password:
-        raise ValueError("GARMIN_EMAIL and GARMIN_PASSWORD environment variables required")
-    
-    client = Garmin(email, password)
-    client.login()
-    return client
+        # This check ensures we always have credentials before proceeding
+        raise ValueError("Garmin Connect email and password are required. Set environment variables or enter them interactively.")
+
+    try:
+        # Instantiate the client with the obtained credentials.
+        # The login() method handles the actual authentication and token caching (~/.garminconnect/).
+        # If tokens are cached and valid, it should use them. Otherwise, it will re-authenticate.
+        client = Garmin(email, password)
+        client.login() 
+        print("✅ Authenticated with Garmin Connect.") # Confirmation message
+        return client
+    except Exception as e:
+        print(f"❌ Authentication failed: {e}", file=sys.stderr)
+        print("Please check your credentials, ensure MFA is handled correctly, or try again.", file=sys.stderr)
+        # Re-raising the error to indicate failure
+        raise ValueError("Garmin Connect authentication failed.") from e
 
 def parse_date(date_str):
     """Parse date string (today, yesterday, YYYY-MM-DD)"""
